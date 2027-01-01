@@ -194,5 +194,5 @@ const boot = d => { if (d?.tab) { tab = d.tab; drafts = d.drafts || {}; } render
 if (globalThis.claude?.hot?.ready) globalThis.claude.hot.ready(boot); else boot(globalThis.claude?.hot?.data);
 let first = true; store.on(() => { if (store.side.policy?.q && (first || store.side.policy.n > policy.n)) policy = { ...freshPolicy(), ...structuredClone(store.side.policy) }; first = false; if (!training) late(); });
 store.open().then(async () => { if (store.mode !== 'harness') return; const poll = async () => { try { const r = await fetch('/api/engine/health'); const j = r.ok ? await r.json() : null; if (JSON.stringify(j) !== JSON.stringify(engine)) { engine = j; late(); } } catch { engine = null; } setTimeout(poll, 15000); }; poll(); });
-fetch('data/loopnet.json').then(r => r.json()).then(j => { net = loadNet(j); late(); }).catch(() => toast('The small model didn’t load. Check your connection and reload.'));
+fetch('data/loopnet.json').then(r => r.json()).then(j => { net = loadNet(j); if (tab === 'think' || tab === 'learn') late(); }).catch(() => toast('The small model didn’t load. Check your connection and reload.'));
 globalThis.claude?.use?.('sample').then(async s => { if (!s) return; try { sampleSearch = !!(await s.limits()).webSearch; } catch { /* no search */ } sample = s; if (tab === 'think' || tab === 'giants') late(); }).catch(() => {});
