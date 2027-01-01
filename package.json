@@ -1,6 +1,6 @@
 {
   "name": "recursive-latent-space",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A harness that keeps what is proven, learns how long to think, and shows a looped transformer's hidden states loop by loop.",
   "type": "module",
   "private": true,
