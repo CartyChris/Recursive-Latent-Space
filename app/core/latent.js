@@ -32,3 +32,14 @@ export function swapTest(net, pa, a, pb, b) {
 export function removeTest(net, puzzle, run) {
   return puzzle.cards.map((c, i) => { const r = think(net, { ...puzzle, cards: puzzle.cards.filter((_, j) => j !== i) }, { loops: run.steps.length }); return { card: i, from: run.steps.at(-1).probs[run.answer], to: r.steps.at(-1).probs[run.answer], answer: r.answer }; });
 }
+/** The same puzzle with one thing changed: who starts, how many passes, or where one person stands in the circle. */
+export function variant(p, what, r = Math.random) {
+  const n = p.ring.length, end = q => { let x = q.start; for (let i = 0; i < q.hops; i++) x = q.next[x]; return x; };
+  for (let i = 0; i < 200; i++) {
+    let q; if (what === 'start') q = { ...p, start: (p.start + 1 + Math.floor(r() * (n - 1))) % n };
+    else if (what === 'hops') q = { ...p, hops: p.hops > 1 && (p.hops === 6 || r() < .5) ? p.hops - 1 : p.hops + 1 };
+    else { const ring = [...p.ring], [x] = ring.splice(Math.floor(r() * n), 1); ring.splice(Math.floor(r() * n), 0, x); const next = Array(n); ring.forEach((a, j) => { next[a] = ring[(j + 1) % n]; }); q = { ...p, ring, next, cards: p.cards.map(([a]) => [a, next[a]]) }; }
+    if (end(q) !== end(p)) return q;
+  }
+  return p;
+}

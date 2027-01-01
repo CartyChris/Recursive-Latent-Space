@@ -6,6 +6,7 @@ export function measurements(run) {
   const n = run.steps.length, hide = n > 1;
   return run.steps.map((s, i) => {
     const o = { loop: s.loop, turnDegrees: r1(s.turn), moved: pct(s.move) };
+    if (s.gain && i < n - 1) { const g = s.gain.map(x => ({ word: x.label, from: pct(x.from), to: pct(x.to) })); if (g.length) o.answersThatMoved = g; }
     if (!hide || i < n - 1) { o.wouldAnswer = s.top.slice(0, 3).map(t => ({ word: t.label, percent: pct(t.p) })); o.doubtBits = r1(s.entropy); }
     if (s.reads) o.readMost = s.reads.slice(0, 3).map(x => ({ item: x.label, percent: pct(x.p) }));
     return o;
@@ -17,7 +18,7 @@ export function describePrompt(run) {
 
 What was asked: ${run.question}
 Loops run: ${n}
-Measurements (turnDegrees = how far the state's direction turned in that loop; moved = size of the change, as a percent of the state; doubtBits = spread of the possible answers, 0 means certain; readMost = which inputs that loop paid attention to):
+Measurements (turnDegrees = how far the state's direction turned in that loop; moved = size of the change, as a percent of the state; doubtBits = spread of the possible answers, 0 means certain; readMost = which inputs that loop paid attention to; answersThatMoved = how likely each answer was before and after that loop, in percent):
 ${JSON.stringify(measurements(run))}
 ${n > 1 ? `\nThe answer after loop ${n} is held back. Say which single word you expect, going only by these measurements.` : ''}
 Rules: use only these numbers. Do not claim the model feels, wants or knows anything. If the numbers don't show something, say so.

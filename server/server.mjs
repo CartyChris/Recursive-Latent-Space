@@ -75,6 +75,7 @@ export function createServer({ dir, lan = false, engine = process.env.RLS_ENGINE
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; }, lan = process.argv.includes('--lan'), port = Number(arg('--port') || 7420), dir = arg('--data') || path.join(os.homedir(), '.recursive-latent-space');
   let s; try { s = createServer({ dir, lan }); } catch (e) { console.error(`The brain in ${dir} did not open: ${e.message}\nNothing was changed. Put back a copy of brain.jsonl that you trust.`); process.exit(1); }
+  s.server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? 'It is already running in another window. Use the page that is open, or close that window first.' : e.message); process.exit(1); });
   s.server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
     const held = s.store.brain.list().filter(c => ['true', 'false'].includes(status(c))).length, ip = lan && Object.values(os.networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address;
     console.log(`Recursive Latent Space is running. ${s.store.brain.list().length} claims, ${held} settled.\nOpen: http://localhost:${port}/?key=${s.store.keys.person}${ip ? `\nOn your phone, same Wi-Fi: http://${ip}:${port}/?key=${s.store.keys.person}` : ''}`);
