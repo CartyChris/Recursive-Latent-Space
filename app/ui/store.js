@@ -1,5 +1,5 @@
 // Where the brain is kept: on the local harness, in this page's own database on claude.ai, or only in this browser.
-import { Brain, Refused } from '../core/brain.js';
+import { Brain, Refused, checkKey } from '../core/brain.js';
 const PAGE = 40, KEY = 'rls.log', SIDE = 'rls.side';
 const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
@@ -64,7 +64,7 @@ export function absorb(into, log) {
   for (const { type, data: d, by, at } of log) {
     if (type === 'claim.add' || type === 'claim.repeat') { const c = into.claims.get(d.id); if (!c) into.addClaim(d, by, at); else if (!same(c, by, at) && !c.repeats.some(r => same(r, by, at))) into.addClaim({ text: c.text, confidence: d.confidence }, by, at); }
     else if (type === 'evidence.add') { const k = key(d); if (!have.has(k)) have.set(k, into.addEvidence({ ...d }, by, at).id); ids.set(d.id, have.get(k)); }
-    else if (type === 'evidence.verify') { const e = into.evidence.get(ids.get(d.id)); if (e && (!e.checked || e.checked.at < at)) try { into.verify(e.id, { ...d, basis: d.basis ?? null }, by, at); } catch (x) { if (!(x instanceof Refused)) throw x; } } // too late to correct here
+    else if (type === 'evidence.verify') { const e = into.evidence.get(ids.get(d.id)); if (e && !e.checks.includes(checkKey(d, by, at)) && (!e.checked || e.checked.at <= at)) try { into.verify(e.id, { ...d, basis: d.basis ?? null }, by, at); } catch (x) { if (!(x instanceof Refused)) throw x; } } // too late to correct here
     else if (type === 'claim.about') { if (into.claims.get(d.id)?.aboutModel !== d.on) into.setAboutModel(d.id, d.on, by, at); }
   }
   return ids;

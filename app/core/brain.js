@@ -115,7 +115,7 @@ export class Brain {
     if (kind) { need(KINDS[kind] && kind !== 'computation', 'Pick what kind of evidence it is.'); need(!(KINDS[kind].external && e.origin?.startsWith('ai:')), 'An AI chat is never outside evidence.'); need(!KINDS[kind].external || e.origin, 'Outside evidence needs a source.'); }
     const last = e.checked, cl = this.claims.get(e.claimId); if (last?.ok && cl.type === 'fact' && cl.verdict !== null) need((Date.parse(at || new Date().toISOString()) - Date.parse(last.at)) / 36e5 <= RULE.correctHours, `A check on a settled claim can be corrected for ${RULE.correctHours} hours. After that, only outside evidence moves it.`);
     let up; if (ok && KINDS[kind || e.kind].external) {
-      if (basis === undefined) basis = e.source.url ? 'unknown' : 'own'; need(basis === null || Object.hasOwn(BASIS, basis), 'Say where the source has it from.'); // null: checked before the app asked
+      if (basis === undefined) basis = /^ref:trial /.test(e.origin || '') ? 'own' : 'unknown'; need(basis === null || Object.hasOwn(BASIS, basis), 'Say where the source has it from.'); // null: checked before the app asked
       if (basis === 'cites') { up = upstreamOf(upstream); need(up, 'Name the source that it repeats.'); need(!up.ai, 'It repeats an AI chat, so it isn’t outside evidence. Mark it as only an opinion.'); }
     } else basis = undefined;
     this.#append('evidence.verify', { id: eid, ok: !!ok, kind: kind || undefined, detail: clean(detail, 300) || undefined, basis: basis || undefined, upstream: up?.key }, by, at);
@@ -134,11 +134,11 @@ export class Brain {
       const c = this.claims.get(d.id); need(runFormal(c.text) === d.result, 'A stored calculation no longer comes out the same.');
       c.computed = d.result; this.#judge(c, at);
     } else if (type === 'evidence.add') {
-      const e = { ...d, by, at, checked: null }; this.evidence.set(d.id, e); this.claims.get(d.claimId).evidence.push(e);
+      const e = { ...d, by, at, checked: null, checks: [] }; this.evidence.set(d.id, e); this.claims.get(d.claimId).evidence.push(e);
     } else if (type === 'evidence.verify') {
       const e = this.evidence.get(d.id), corrected = !!e.checked?.ok; if (corrected) e.corrected = true;
       need(by.kind === 'human' || (by.kind === 'harness' && /^ref:trial /.test(e.origin || '')), 'A model can’t confirm evidence.');
-      e.checked = { ok: d.ok, by, at, detail: d.detail, basis: d.basis, upstream: d.upstream }; if (d.kind) e.kind = d.kind;
+      e.checks.push(checkKey(d, by, at)); e.checked = { ok: d.ok, by, at, detail: d.detail, basis: d.basis, upstream: d.upstream }; if (d.kind) e.kind = d.kind;
       this.#judge(this.claims.get(e.claimId), at, corrected);
     } else throw new Refused('Unknown entry: ' + type);
   }
@@ -156,6 +156,8 @@ export class Brain {
   verifyChain() { try { new Brain(this.log); return true; } catch { return false; } }
   list() { return [...this.claims.values()]; }
 }
+/** One check, told apart from others on the same evidence even when two carry the same time. */
+export const checkKey = (d, by, at) => canon([at, by, !!d.ok, d.kind || '', d.basis || '', d.upstream || '', d.detail || '']);
 const holds = side => side.points >= RULE.settle && side.origins >= RULE.settleOrigins;
 const conf = x => { x = Number(x); return Number.isFinite(x) && x >= 0 && x <= 1 ? x : undefined; };
 
