@@ -78,13 +78,27 @@ export function cleanUrl(url) {
     return scrub(s.replace(/[/\-_]/g, ' ')) === s.replace(/[/\-_]/g, ' ').replace(/[ \t]{2,}/g, ' ').trim() ? 'https://' + u.hostname + u.pathname : undefined;
   } catch { return undefined; }
 }
+// Habits that tell writers apart and carry no facts: typography, markup, emoji, stock openers, short forms, ways to write a unit.
+const ONE = 'certainly|sure|absolutely|of course|great question|indeed|interestingly|notably|importantly|crucially|essentially|basically|in short|in summary|in fact|to be clear|simply put|put simply|actually|well|so|yes|fact|claim|answer|as of my (?:last|latest) (?:update|knowledge)[^,.]*|as far as i know|to the best of my knowledge|here(?: is|\'s) (?:the|a) (?:fact|claim|answer)';
+const OPENERS = new RegExp(`^(?:(?:${ONE})\\s*[,:!.]\\s+|(?:please )?note that\\s+|it(?: is|'s) (?:worth|important to) (?:noting|note|mentioning|remembering|remember)(?: here)? that\\s+|it should be noted that\\s+|i (?:would say|think|believe|can confirm)(?: that)?\\s+)+`, 'i');
+const SHORT = [[/\b(can)'t\b/gi, '$1not'], [/\bwon't\b/gi, 'will not'], [/\b(is|are|was|were|has|have|had|do|does|did|would|could|should|must)n't\b/gi, '$1 not'], [/\b(it|that|there|he|she|what|who)'s (?=(?:a|an|the|not|about|in|on|at|made|one|used|called|known)\b)/gi, '$1 is '], [/\b(they|we|you)'re\b/gi, '$1 are']];
+/** Typography only. For exact quotes, whose words must stay as the source has them. */
+export const plainType = t => String(t).normalize('NFC').replace(/[\u2018\u2019\u201b\u2032]/g, "'").replace(/[\u201c\u201d\u201e\u2033\u00ab\u00bb]/g, '"').replace(/\s*\u2014\s*/g, ' - ').replace(/[\u2010-\u2013\u2212]/g, '-').replace(/\u2026/g, '...').replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' ').replace(/[ \t]+/g, ' ').replace(/ ([,.;:!?])(?!\d)/g, '$1').trim();
+/** The same statement in one house style. Numbers, names, negations and limits stay as they were. */
+export function houseStyle(t) {
+  t = plainType(t).replace(/```[a-z]*\n?/g, '').replace(/(?<![\w*])(\*{1,3}|_{1,3})(?=\S)([^*_\n]+?)(?<=\S)\1(?![\w*]|\.\w)/g, '$2').replace(/`([^`\n]+)`/g, '$1').replace(/^\s*(?:#{1,6}|[-*•>]|\d{1,2}[.)])\s+(?=\D)/gm, '').replace(/[\p{Extended_Pictographic}\u{fe0f}\u{1f3fb}-\u{1f3ff}]/gu, '').replace(/\s*\n+\s*/g, ' ').replace(/ {2,}/g, ' ').replace(/ +!/g, '!').replace(/^[\s-]*"([^"]+)"[\s-]*$/, '$1').trim();
+  for (const [a, b] of SHORT) t = t.replace(a, b);
+  const cut = t.replace(OPENERS, ''); if (/\S\s+\S/.test(cut)) t = cut;
+  t = t.replace(/(\d)\s*(?:°\s*C|degrees? C(?:elsius|entigrade)?|deg C)\b/gi, '$1 C').replace(/(\d)\s*(?:°\s*F|degrees? F(?:ahrenheit)?|deg F)\b/gi, '$1 F').replace(/(\d) ?(?:per ?cent)\b/gi, '$1%').replace(/(?<=[a-z)"']|\bin \d{4})!+(?=\s|$)/gi, '.').replace(/(?:[\s.;,]| -)+$/, '').trim();
+  return t ? t.replace(/^[a-z]{2,}(?=[\s,])/, w => w[0].toUpperCase() + w.slice(1)) + (/[?!]["')]?$/.test(t) ? '' : '.') : t;
+}
 const opaque = (salt, id) => 'r' + sha256(salt + '|' + id).slice(0, 12);
 
 /** One claim as a model sees it. No author, no time of entry, no count of who repeated it, no order of arrival. */
 export function blindClaim(c, salt = '') {
-  const words = c.aboutModel ? s => stripCredits(s) : scrub, w = weigh(c), st = status(c);
+  const clean = c.aboutModel ? s => stripCredits(s) : scrub, words = s => plainType(clean(s)), say = s => c.type === 'formal' ? words(s) : houseStyle(clean(s)), w = weigh(c), st = status(c);
   const out = {
-    ref: opaque(salt, c.id), claim: words(c.text), scope: c.scope ? words(c.scope) : undefined,
+    ref: opaque(salt, c.id), claim: say(c.text), scope: c.scope ? say(c.scope).replace(/\.$/, '') : undefined,
     status: { true: 'held true', false: 'held false', open: 'open', value: 'a value judgement, not a fact' }[st],
     support: w.for.points, opposition: w.against.points,
     changedBefore: c.history.length > 1,
