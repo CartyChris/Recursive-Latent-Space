@@ -15,10 +15,10 @@ export function changes(run, label) {
 }
 const gapTo = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += (b[i] - a[i]) ** 2; return Math.sqrt(d) / (len(a) || 1); };
 
-/** Two runs in one shared space: the same three directions and the same scale for both, so distance between them is real. */
+/** Two runs in one shared space: one scale, and the three directions in which the two questions' paths differ most. */
 export function together(a, b) {
-  const rows = []; for (const r of [a, b]) for (const s of r.states) for (let t = 0; t < r.tokens; t++) rows.push(row(s, t, r.dim));
-  const { points, share } = pca(rows, a.dim); let m = 0; for (const p of points) for (const v of p) m = Math.max(m, Math.abs(v)); let at = 0;
+  const paths = [], rows = []; for (const r of [a, b]) for (const s of r.states) { paths.push(row(s, r.tokens - 1, r.dim)); for (let t = 0; t < r.tokens; t++) rows.push(row(s, t, r.dim)); }
+  const { place, share } = pca(paths, a.dim), points = rows.map(place); let m = 0; for (const p of points) for (const v of p) m = Math.max(m, Math.abs(v)); let at = 0;
   const cut = r => r.states.map(() => Array.from({ length: r.tokens }, () => points[at++].map(v => v / (m || 1)))), n = Math.min(a.states.length, b.states.length);
   return { a: cut(a), b: cut(b), share, gap: Array.from({ length: n }, (_, k) => ({ loop: k, ...gapOf(row(a.states[k], a.tokens - 1, a.dim), row(b.states[k], b.tokens - 1, b.dim)) })) };
 }

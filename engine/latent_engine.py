@@ -59,9 +59,9 @@ class Native:
     def generate(s, ids, loops, n, stop): return s.m.generate(ids, loops, n, stop)
 
 
-def flat3(rows):
-    """The three directions in which these states differ most, from the states themselves."""
-    X = rows.double(); X = X - X.mean(0); _, S, V = torch.linalg.svd(X, full_matrices=False); k = min(3, V.shape[0]); P = X @ V[:k].T
+def flat3(rows, fit=None):
+    """The three directions in which the states in `fit` differ most, from the states themselves, and where all of `rows` lie in them."""
+    F = (rows if fit is None else fit).double(); mid = F.mean(0); _, S, V = torch.linalg.svd(F - mid, full_matrices=False); k = min(3, V.shape[0]); P = (rows.double() - mid) @ V[:k].T
     return torch.nn.functional.pad(P, (0, 3 - k)), (S[:3] ** 2 / (S ** 2).sum().clamp_min(1e-30)).tolist()
 
 
@@ -105,7 +105,7 @@ class Engine:
     def compare(s, a, b, chat=True, window=32):
         """Two runs in one shared space, so that their distance on screen means something."""
         with s.lock: (ta, A), (tb, B) = (s._read(x["prompt"], x.get("loops", 4), chat, window) for x in (a, b))
-        P, share = flat3(torch.cat([A.reshape(-1, A.shape[-1]), B.reshape(-1, B.shape[-1])])); P = P / (P.abs().max() + 1e-12); n = A.shape[0] * A.shape[1]
+        P, share = flat3(torch.cat([A.reshape(-1, A.shape[-1]), B.reshape(-1, B.shape[-1])]), torch.cat([A[:, -1], B[:, -1]])); P = P / (P.abs().max() + 1e-12); n = A.shape[0] * A.shape[1]
         gap = [{"loop": k, "gap": float((A[k, -1] - B[k, -1]).norm() / ((A[k, -1].norm() + B[k, -1].norm()) / 2 + 1e-12)), "angle": math.degrees(math.acos(max(-1, min(1, float(torch.cosine_similarity(A[k, -1], B[k, -1], dim=0))))))} for k in range(min(len(A), len(B)))]
         return {"a": {**ta, "points": P[:n].reshape(*A.shape[:2], 3).tolist(), "share": share}, "b": {**tb, "points": P[n:].reshape(*B.shape[:2], 3).tolist(), "share": share}, "gap": gap}
 

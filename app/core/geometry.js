@@ -13,7 +13,8 @@ export function pca(rows, dim, k = 3) {
     }
     axes.push(v); share.push(total ? lam / total : 0);
   }
-  return { points: X.map(r => axes.map(a => { let s = 0; for (let i = 0; i < dim; i++) s += r[i] * a[i]; return s; })), share };
+  const place = r => axes.map(a => { let s = 0; for (let i = 0; i < dim; i++) s += (r[i] - mean[i]) * a[i]; return s; });
+  return { place, points: X.map(r => axes.map(a => { let s = 0; for (let i = 0; i < dim; i++) s += r[i] * a[i]; return s; })), share };
 }
 /** points[loop][token] = [x, y, z], scaled to fit a unit box. */
 export function layout(run) {
