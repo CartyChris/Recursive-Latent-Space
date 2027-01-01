@@ -49,11 +49,11 @@ function thinkTab() {
   return s;
 }
 function describeBox() {
-  const d = run.described, p = plain(run), score = store.side.scores || {}, name = askName();
+  const asked = run, d = run.described, p = plain(run), score = store.side.scores || {}, name = askName();
   const body = d ? [d.loops.map(l => h('p', null, h('b', null, `Loop ${l.loop}. `), l.text)), h('p', null, d.overall), d.unsure && h('p', { cls: 'soft' }, 'What it can’t tell: ' + d.unsure), d.expected && h('p', null, h('b', null, d.expected.hit ? 'Checked: ' : 'Checked and missed: '), `with the last answer held back, it expected ${d.expected.said}. The model said ${d.expected.was}.`), d.odd.length > 0 && h('p', { cls: 'warn' }, `It used numbers that were never measured: ${d.odd.slice(0, 6).join(', ')}. Don’t rely on those.`), h('small', null, `An interpretation by ${d.by}, not a reading of thoughts.`)] : [p.loops.map(l => h('p', null, h('b', null, `Loop ${l.loop}. `), l.text)), h('p', null, p.overall), h('small', null, 'Written by fixed rules from the measurements. No AI.')];
-  const done = (text, by) => { run.described = { ...checkDescription(run, readJson(text)), by }; const e = run.described.expected; if (e) { const sc = { ...score }, o = sc[by] || [0, 0]; sc[by] = [o[0] + (e.hit ? 1 : 0), o[1] + 1]; store.saveSide({ scores: sc }); } render(); };
+  const done = (text, by) => { asked.described = { ...checkDescription(asked, readJson(text)), by }; const e = asked.described.expected; if (e) { const sc = { ...store.side.scores }, o = sc[by] || [0, 0]; sc[by] = [o[0] + (e.hit ? 1 : 0), o[1] + 1]; store.saveSide({ scores: sc }); } if (run === asked && tab === 'think') render(); else toast('That description belongs to an earlier run, so it isn’t shown here.'); };
   return h('div', { cls: 'say2' }, h('h3', null, 'What it seems to be doing'), body,
-    h('div', { cls: 'row' }, name && btn(`Ask ${name}`, act(async b => { b.textContent = 'Reading the measurements…'; done(await askModel(describePrompt(run)), name); })), d && btn('Plain wording', () => { delete run.described; render(); })),
+    h('div', { cls: 'row' }, name && btn(`Ask ${name}`, act(async b => { b.textContent = 'Reading the measurements…'; done(await askModel(describePrompt(asked)), name); })), d && btn('Plain wording', () => { delete run.described; render(); })),
     h('details', null, h('summary', null, 'Use any other model by hand'), h('div', { cls: 'grid' }, btn('Copy the prompt', () => copy(describePrompt(run))), field('Its name', inp('descName', { placeholder: 'For example Qwen3 8B' })), field('Its reply', area('descReply')), btn('Show its description', act(() => { done($('descReply').value, $('descName').value.trim() || 'another model'); drafts.descReply = ''; })))),
     Object.keys(score).length > 0 && h('small', null, 'Right about the held-back answer so far: ' + Object.entries(score).map(([k, v]) => `${k} ${v[0]} of ${v[1]}`).join(', ') + '.'));
 }
