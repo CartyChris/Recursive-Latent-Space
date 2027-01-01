@@ -39,7 +39,7 @@ export function checkDescription(run, reply) {
 export function plain(run) {
   const S = run.steps, out = S.map((s, i) => {
     const t = s.top[0], sure = s.entropy < 0.15 ? 'It is sure' : s.entropy < 0.8 ? 'It is fairly sure' : s.entropy < 2.2 ? 'It is torn' : 'It has no clear answer', read = s.reads?.[0];
-    return { loop: s.loop, text: `${read && read.p > 0.25 ? `Mostly reads ${read.label} (${pct(read.p)}%). ` : ''}${sure}: ${t.label.trim() || 'a blank'} at ${pct(t.p)}%${s.changed ? `, a change from ${S[i - 1].top[0].label.trim()}` : ''}. The state turns ${Math.round(s.turn)}°.` };
+    return { loop: s.loop, text: `${read && read.p > 0.25 ? `Reads ${read.label} most (${pct(read.p)}%). ` : ''}${sure}: ${t.label.trim() || 'a blank'} at ${pct(t.p)}%${s.changed ? `, a change from ${S[i - 1].top[0].label.trim()}` : ''}. The state turns ${Math.round(s.turn)}°.` };
   });
   const settledAt = S.findIndex((s, i) => S.slice(i).every(x => x.top[0].label === S.at(-1).top[0].label)) + 1;
   return { loops: out, overall: S.length < 2 ? 'One loop, so there is no change to follow.' : settledAt === 1 ? 'The first loop already gives the final answer. The later loops change the state but not the answer.' : `The answer settles at loop ${settledAt}.` };

@@ -35,11 +35,11 @@ export class Store {
     const run = async () => {
       if (this.mode === 'broken') throw Error('The store in this browser was changed from outside. Import a copy you trust first.');
       const from = this.brain.log.length;
-      if (this.mode === 'harness') { const r = await fetch('/api/do', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op, args, by, from }) }), j = await r.json(); if (!r.ok) throw Error(j.error); this.brain = new Brain([...this.brain.log, ...j.log]); this.#tell(); return { id: j.id }; }
+      if (this.mode === 'harness') { const r = await fetch('/api/do', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op, args, by, from }) }), j = await r.json(); if (!r.ok) throw Error(j.error); this.brain = new Brain([...this.brain.log, ...j.log]); return { id: j.id }; }
       const r = op === 'verify' ? this.brain.verify(args.id, args, by) : op === 'setAboutModel' ? this.brain.setAboutModel(args.id, args.on, by) : this.brain[op](args, by);
       if (!ls.set(KEY, this.brain.log) && !this.db) this.note = 'This browser isn’t letting the page save. Copy the log before you close it.';
       if (this.db) try { await this.#push(from); ls.set(KEY, this.brain.log); } catch { this.note = 'That entry is saved in this browser, but hasn’t reached your account yet.'; }
-      this.#tell(); return { id: r?.id, note: r?.note };
+      return { id: r?.id, note: r?.note };
     };
     const p = this.#chain.then(run); this.#chain = p.catch(() => {}); return p;
   }

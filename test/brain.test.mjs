@@ -47,7 +47,7 @@ test('value judgements never settle', () => { const b = new Brain(); for (const 
 test('exact arithmetic decides itself and nothing can move it', () => {
   const b = new Brain(), t = b.addClaim({ text: '17 × 23 = 391' }, m()), f = b.addClaim({ text: '17 × 23 = 392' }, m()); assert.equal(status(t), 'true'); assert.equal(status(f), 'false');
   for (let i = 1; i < 30; i++) ev(b, t, 'against', i); assert.equal(status(t), 'true');
-  for (const [s, r] of [['2^10 = 1024', true], ['1/3 + 1/6 = 1/2', true], ['0 = 1', false], ['97 is prime', true], ['91 is not prime', true], ['-2^2 = -4', true], ['1,000 * 3 = 3,000', true], ['10 % 3 = 1', true], ['1/0 = 1', null], ['9^9^9 > 1', null], ['cheese = 1', null], ['7 - 2 - 1 = 4', true]]) assert.equal(runFormal(s), r, s);
+  for (const [s, r] of [['2^10 = 1024', true], ['1/3 + 1/6 = 1/2', true], ['0 = 1', false], ['97 is prime', true], ['91 is not prime', true], ['-2^2 = -4', true], ['1,000 * 3 = 3,000', true], ['10 % 3 = 1', true], ['1/0 = 1', null], ['9^9^9 > 1', null], ['cheese = 1', null], ['7 - 2 - 1 = 4', true], ['2^31 - 1 is prime', true], ['2^11 - 1 is prime', false], ['7/2 is prime', false], ['- is prime', null]]) assert.equal(runFormal(s), r, s);
   assert.notEqual(claimId('1 + 1 = 2'), claimId('1 - 1 = 2'));
 });
 test('the log cannot be edited, cut in the middle, reordered or forged', () => {

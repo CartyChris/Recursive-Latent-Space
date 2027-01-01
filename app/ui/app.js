@@ -31,7 +31,9 @@ function runSmall() {
 }
 function thinkTab() {
   const s = h('section'); if (!net) { s.append(h('div', { cls: 'stage' }, h('p', { cls: 'ask' }, 'Loading the small looped model…'))); return s; }
-  if (!puzzle) newPuzzle(5); if (!run || (run.kind === 'small' && !useEngine)) runSmall();
+  if (!puzzle) newPuzzle(5);
+  // Run again only when something changed, so a description stays with the run it describes.
+  const key = useEngine ? 'engine' : JSON.stringify([puzzle.cards, puzzle.start, puzzle.hops, loops, loops === 'elastic' ? policy.n : 0]); if (!run || (!useEngine && run.key !== key)) { runSmall(); run.key = key; }
   const cv = h('canvas', { tabindex: 0, role: 'img', 'aria-label': 'The model’s hidden states after each loop, in three dimensions. Drag or use the arrow keys to turn it. The same measurements are listed below.' });
   const small = run.kind === 'small', n = run.steps.length;
   const seg = h('div', { cls: 'seg', role: 'group', 'aria-label': 'How many loops' }, [1, 2, 3, 4, 'elastic'].map(k => btn(k === 'elastic' ? 'Elastic' : String(k), () => { if (k === 'elastic' && !policy.n) { toast('It hasn’t learned when to stop yet. Train it under Learn first.'); return; } loops = k; if (useEngine) { render(); return; } render(); }, { 'aria-pressed': String(loops === k), disabled: useEngine && k === 'elastic' })));
@@ -64,9 +66,10 @@ function engineBox() {
 
 // ---------------------------------------------------------------- Truth
 const stName = { true: 'Held true', false: 'Held false', open: 'Open', value: 'A value, not a fact' };
+const tally = () => { const n = { true: 0, false: 0, open: 0, value: 0 }, all = store.brain.list(); all.forEach(c => n[status(c)]++); return all.length ? `${n.true + n.false} settled, ${n.open} still open` : 'Nothing is held as true yet'; };
 function truthTab() {
-  const s = h('section'), all = store.brain.list(), n = { true: 0, false: 0, open: 0, value: 0 }; all.forEach(c => n[status(c)]++);
-  s.append(h('h2', null, all.length ? `${n.true + n.false} settled, ${n.open} still open` : 'Nothing is held as true yet'), h('p', null, `A claim settles on ${RULE.settle} points of checked outside evidence from ${RULE.settleOrigins} separate sources. After that it takes at least ${RULE.overturn} points, ${RULE.overturnRatio} times what holds it, from ${RULE.overturnOrigins} sources to turn it around. Opinions, repetition, policies and moral views always count zero.`));
+  const s = h('section'), all = store.brain.list();
+  s.append(h('h2', { id: 'tally' }, tally()), h('p', null, `A claim settles on ${RULE.settle} points of checked outside evidence from ${RULE.settleOrigins} separate sources. After that it takes at least ${RULE.overturn} points, ${RULE.overturnRatio} times what holds it, from ${RULE.overturnOrigins} sources to turn it around. Opinions, repetition, policies and moral views always count zero.`));
   if (store.note) s.append(h('p', { cls: 'warn' }, store.note));
   s.append(h('div', { cls: 'two' }, h('div', { cls: 'grid' }, field('Add a claim', area('claim', { placeholder: 'One sentence that is true or false, like 2^31 - 1 is prime' })), h('div', { cls: 'row' }, btn('Add it', act(async () => { const r = await store.do('addClaim', { text: $('claim').value }, me); drafts.claim = ''; openClaims.add(r.id); render(); toast({ true: 'Worked out exactly. Held true.', false: 'Worked out exactly. Held false.', open: 'Added. It stays open until outside evidence settles it.', value: 'Kept as a value judgement. Those never settle as true.' }[status(store.brain.claims.get(r.id))]); }), { cls: 'hot' }))), attackBox()));
   if (!all.length) return s;
@@ -76,7 +79,7 @@ function truthTab() {
 function claimRow(c) {
   const st = status(c), on = openClaims.has(c.id), el = h('article', { cls: 'claim' }, h('button', { type: 'button', 'aria-expanded': String(on), onclick: () => { on ? openClaims.delete(c.id) : openClaims.add(c.id); el.replaceWith(claimRow(c)); } }, c.text), h('div', { cls: 'row' }, h('span', { cls: 'tag ' + st }, stName[st]), c.type === 'formal' && h('small', null, c.computed === null ? 'Too large or unclear to work out here' : 'Worked out exactly'), c.type === 'fact' && h('small', null, `${weigh(c).for.points} for, ${weigh(c).against.points} against`), c.evidence.some(e => KINDS[e.kind].external && !e.checked) && h('small', null, 'Evidence waits for your check')));
   if (!on) return el;
-  const redo = () => el.replaceWith(claimRow(store.brain.claims.get(c.id)));
+  const redo = () => { el.replaceWith(claimRow(store.brain.claims.get(c.id))); const t = $('tally'); if (t) t.textContent = tally(); };
   if (c.type === 'fact') {
     const w = weigh(c), settled = st === 'true' || st === 'false', nd = settled ? overturnNeed(c, w) : null, needFor = st === 'false' ? nd.points : RULE.settle, needAg = st === 'true' ? nd.points : RULE.settle, bar = (l, x, need, o) => h('div', null, h('span', null, l), h('div', { cls: 'bar' }, h('i', { style: `width:${Math.min(100, x.points / Math.max(need, x.points) * 100)}%` }), h('u', { style: `left:calc(${need / Math.max(need, x.points) * 100}% - 2px)` })), h('small', null, `${x.points} of ${need}`));
     el.append(h('div', { cls: 'scale' }, bar('For', w.for, needFor), bar('Against', w.against, needAg)), h('small', null, settled ? `To turn this around, the other side needs ${nd.points} points from ${nd.origins} separate sources. It has ${nd.have} from ${nd.haveOrigins}.` : `The line marks what settles it. It also needs ${RULE.settleOrigins} separate sources. For: ${w.for.origins}. Against: ${w.against.origins}.`));
@@ -87,7 +90,7 @@ function claimRow(c) {
   if (c.type !== 'formal') {
     const f = x => `${x}-${c.id}`;
     el.append(h('details', null, h('summary', null, 'Add evidence'), h('div', { cls: 'grid' }, h('div', { cls: 'two' }, field('Side', pick(f('side'), [['supports', 'Supports it'], ['against', 'Goes against it']])), field('Kind', pick(f('kind'), Object.entries(KINDS).filter(([k]) => k !== 'computation').map(([k, v]) => [k, `${v.label} (${v.points} ${v.points === 1 ? 'point' : 'points'})`])))), field('Exact words, or the reading', area(f('quote'))), field('Web address', inp(f('url'), { type: 'url', inputmode: 'url', placeholder: 'https://' })), field('Or what you read it from', inp(f('ref'), { placeholder: 'For example kitchen thermometer' })), h('label', { cls: 'tick' }, h('input', { type: 'checkbox', id: f('ok') }), 'I opened the source, and it says this about the claim'),
-      btn('Add evidence', act(async () => { const v = x => $(f(x)).value, r = await store.do('addEvidence', { claimId: c.id, stance: v('side'), kind: v('kind'), excerpt: v('quote'), source: { url: v('url'), ref: v('ref') } }, me); if ($(f('ok')).checked) await store.do('verify', { id: r.id, ok: true }, me); for (const k of ['quote', 'url', 'ref']) drafts[f(k)] = ''; if (r.note) toast(r.note); redo(); }), { cls: 'hot' }))));
+      btn('Add evidence', act(async () => { const v = x => $(f(x)).value, ok = $(f('ok')).checked, r = await store.do('addEvidence', { claimId: c.id, stance: v('side'), kind: v('kind'), excerpt: v('quote'), source: { url: v('url'), ref: v('ref') } }, me); if (ok) await store.do('verify', { id: r.id, ok: true }, me); for (const k of ['quote', 'url', 'ref']) drafts[f(k)] = ''; if (r.note) toast(r.note); redo(); }), { cls: 'hot' }))));
   }
   el.append(h('details', null, h('summary', null, 'What a model sees'), h('div', { cls: 'grid' }, h('pre', null, JSON.stringify(blindClaim(c), null, 1)), h('label', { cls: 'tick' }, h('input', { type: 'checkbox', checked: c.aboutModel, onchange: async e => { try { await store.do('setAboutModel', { id: c.id, on: e.target.checked }, me); } catch (x) { toast(x.message); } redo(); } }), 'This claim is about a model, so its name may show'))));
   return el;

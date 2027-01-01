@@ -23,13 +23,16 @@ function fold(text) {
   }
   return { out, map };
 }
-const leet = s => s.replace(/[01345 7@$!|]/g, c => LEET[c] || c);
+// A 1 can stand for l or i, and a last digit can be a letter or a version number, so each reading is tried.
+const leets = s => [/[013457@$!|]/g, /[013457@$!|](?=[a-z0-9@$!|]*[a-z])/g].flatMap(re => ['l', 'i'].map(one => s.replace(re, c => c === '1' ? one : LEET[c])));
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const spread = n => [...n.replace(/ /g, '')].map(esc).join('[\\s._\\-*~/\\\\|]{0,3}');
 const VER = '(?:[\\s._\\-]?(?:v?\\d+(?:\\.\\d+)*[a-z]{0,2}|mini|nano|pro|max|ultra|flash|turbo|lite|large|small|medium|instruct|chat|thinking|preview|code|coder|opus|sonnet|haiku|fable|labs?|ai|oss|r\\d|k\\d|\\d+b)\\b)*';
 const hard = AI.filter(n => !SOFT.has(n)).sort((a, b) => b.length - a.length), soft = [...SOFT].sort((a, b) => b.length - a.length);
 const HARD = new RegExp(`(?<![a-z0-9])(?:${hard.map(esc).join('|')})${VER}(?![a-z])`, 'g');
 const HARD_SPREAD = new RegExp(`(?<![a-z0-9])(?:${hard.filter(n => n.length > 4).map(spread).join('|')})(?:['’]s)?(?![a-z])`, 'g');
+// Short names need a gap between every letter, or ordinary words would be hit.
+const SHORT_SPREAD = new RegExp(`(?<![a-z0-9])(?:${hard.filter(n => n.length > 2 && n.length < 5 && !/[. ]/.test(n)).map(n => [...n].map(esc).join('[\\s._\\-*~/\\\\|]{1,3}')).join('|')})(?:[\\s._\\-]{0,3}\\d[\\d.]*)?(?![a-z])`, 'g');
 const GLUED = new RegExp(`(?:${hard.filter(n => n.length > 5).map(n => esc(n.replace(/ /g, ''))).join('|')})[a-z0-9]*`, 'g');
 const SOFT_VER = new RegExp(`(?<![a-z0-9])(?:${soft.map(esc).join('|')})[\\s._\\-]?(?:v?\\d+(?:\\.\\d+)*[a-z]{0,2}|pro|flash|ultra|nano|mini|advanced|cli|code|ai)${VER}(?![a-z])`, 'g');
 const AIWORD = '(?:ai|a\\.i\\.|model|llm|assistant|chatbot|language model|chat bot|agent|neural net(?:work)?)';
@@ -46,10 +49,10 @@ const CREDIT = [
 ];
 const MARK = '[an AI]';
 function spans(text, credits) {
-  const { out, map } = fold(text), L = leet(out), hit = [];
+  const { out, map } = fold(text), L = leets(out), hit = [];
   const run = (re, s) => { re.lastIndex = 0; for (let m; (m = re.exec(s));) { if (!m[0]) { re.lastIndex++; continue; } const lead = m[0].match(/^\s*/)[0].length, tail = m[0].match(/\s*$/)[0].length, a = m.index + lead, b = m.index + m[0].length - tail; if (b > a) hit.push([map[a][0], map[b - 1][1]]); } };
   for (const re of CREDIT) { run(re, out); }
-  for (const re of [HARD, HARD_SPREAD, GLUED, SOFT_VER]) { run(re, out); if (re !== SOFT_VER) run(re, L); }
+  for (const re of [HARD, HARD_SPREAD, SHORT_SPREAD, GLUED, SOFT_VER]) { run(re, out); if (re !== SOFT_VER) for (const l of L) if (l !== out) run(re, l); }
   // An everyday word such as "Gemini" counts as a model name when the text talks about AI anywhere near it.
   const near = new RegExp(`\\b${AIWORD}s?\\b|\\b(?:prompt|token|parameters|weights|open-?source|benchmark|fine-?tun)`, 'i');
   const re = new RegExp(`(?<![a-z0-9])(?:${soft.map(esc).join('|')})(?![a-z])`, 'g');

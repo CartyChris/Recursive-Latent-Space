@@ -3,8 +3,8 @@
 const MAX_DIGITS = 4000;
 export function parseFormal(text) {
   const src = String(text).trim().replace(/[.。]\s*$/, '').replace(/[×·]/g, '*').replace(/[−–]/g, '-').replace(/÷/g, '/').replace(/≠/g, '!=').replace(/≤/g, '<=').replace(/≥/g, '>=');
-  const prime = src.match(/^(\d[\d,]*)\s+is\s+(not\s+)?(?:a\s+)?prime(?:\s+number)?$/i);
-  if (prime) return { prime: BigInt(prime[1].replace(/,/g, '')), negate: !!prime[2] };
+  const prime = src.match(/^([\d\s,+\-*/^()%]+?)\s+is\s+(not\s+)?(?:a\s+)?prime(?:\s+number)?$/i);
+  if (prime && /\d/.test(prime[1])) return { prime: prime[1], negate: !!prime[2] };
   const m = src.match(/^([\d\s,+\-*/^()%]+?)\s*(!=|<=|>=|=|<|>|\bis\b|\bequals\b)\s*([\d\s,+\-*/^()%]+)$/i);
   if (!m || !/\d/.test(m[1]) || !/\d/.test(m[3])) return null;
   return { left: m[1], op: /is|equals/i.test(m[2]) ? '=' : m[2], right: m[3] };
@@ -36,7 +36,7 @@ const isPrime = n => { if (n < 2n) return false; if (n > 10n ** 12n) throw Error
 export function runFormal(text) {
   const p = parseFormal(text); if (!p) return null;
   try {
-    if (p.prime !== undefined) return isPrime(p.prime) !== p.negate;
+    if (p.prime !== undefined) { const v = evaluate(p.prime); return (v[1] === 1n && isPrime(v[0])) !== p.negate; }
     const a = evaluate(p.left), b = evaluate(p.right), d = a[0] * b[1] - b[0] * a[1];
     return { '=': d === 0n, '!=': d !== 0n, '<': d < 0n, '>': d > 0n, '<=': d <= 0n, '>=': d >= 0n }[p.op];
   } catch { return null; }
